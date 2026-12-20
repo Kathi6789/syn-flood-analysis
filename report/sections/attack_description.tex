@@ -1,0 +1,91 @@
+\section{Attack Description}
+
+The TCP SYN flood attack targets the step between a server receiving a connection request and the client confirming the server's reply. During this step, the TCP implementation keeps a record of the pending requests. If enough requests remain unsolved at the same time, then legitimate clients will struggle to establish a connection even when existing sessions continue to carry data.
+
+\subsection{TCP Three-Way Handshake}
+
+To understand how a three-way handshake works, lets consider a client opening a connection to a web server. Before the client sends a HTTP request, the two TCP endpoints exchange three segments to agree on and synchronize their initial sequence numbers. 
+
+\begin{figure}[htbp]
+    \centering
+        \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+            \node[font=\bfseries] at (0,0) {Client};
+            \node[font=\bfseries] at (8,0) {Server};
+            \foreach \x in {0,8} \draw[gray,dashed] (\x,.35)--(\x,3.8);
+            \draw[->,thick,blue!55!black] (0,.65)--node[above,text=black]{SYN \quad Seq $=x$} (8,1.05);
+            \draw[->,thick,teal!65!black] (8,1.65)--node[above,text=black]{SYN-ACK \quad Seq $=y$, Ack $=x+1$} (0,2.05);
+            \draw[->,thick,blue!55!black] (0,2.65)--node[above,text=black]{ACK \quad Seq $=x+1$, Ack $=y+1$} (8,3.05);
+            \node[left,font=\footnotesize\ttfamily] at (0,.65) {SYN-SENT};
+            \node[left,font=\footnotesize\ttfamily] at (0,2.35) {ESTABLISHED};
+            \node[right,font=\footnotesize\ttfamily] at (8,1.35) {SYN-RECEIVED};
+            \node[right,font=\footnotesize\ttfamily] at (8,3.05) {ESTABLISHED};
+        \end{tikzpicture}
+    \caption{Successful TCP handshake.~\cite{rfc9293}.}
+    \label{fig:tcp_handshake}
+\end{figure}
+
+In Figure~\ref{fig:tcp_handshake}, $x$ and $y$ denote the initial sequence numbers chosen by the client and server. The client sends a SYN and enters \texttt{SYN-SENT}. The server acknowledges the client's SYN and sends its own SYN in the same segment. Once the client receives a valid SYN-ACK, it can enter \texttt{ESTABLISHED} and send the final ACK. The server reaches \texttt{ESTABLISHED} only after it receives and validates that acknowledgment~\cite{rfc9293}.
+
+While waiting for the final ACK, the server tracks the request in \texttt{SYN-RECEIVED}. In the
+context of SYN flooding, this pending connection is called a half-open connection. The listening socket remains available to receive other requests. On Linux, two queues matter here. The SYN backlog holds incomplete requests for which the kernel retains state. The accept queue holds connections that have completed the handshake and are waiting for the application to call accept(). This distinction explains why a web server can receive few HTTP requests while its operating system is busy processing connection attempts. 
+
+\subsection{SYN Flood Attack Mechanism}
+
+Figure~\ref{fig:syn_pending} follows one incomplete exchange. The effect on
+availability happens when many exchanges overlap~\cite{rfc4987}.
+
+\begin{figure}[htbp]
+    \centering
+        \begin{tikzpicture}[x=1cm,y=-1cm,font=\small,>=stealth]
+            \node[font=\bfseries] at (0,0) {Source address};
+            \node[font=\bfseries] at (8,0) {Server};
+            \foreach \x in {0,8} \draw[gray,dashed] (\x,.35)--(\x,3.65);
+            \draw[->,thick,blue!55!black] (0,.6)--node[above,text=black]{SYN} (8,.95);
+            \draw[->,thick,teal!65!black] (8,1.4)--node[above,text=black]{SYN-ACK} (0,1.75);
+            \node[red!65!black] at (4,2.3) {No final ACK reaches the server};
+            \draw[->,thick,teal!65!black] (8,2.95)--node[above,text=black]{Possible SYN-ACK retransmission} (0,3.3);
+            \draw[very thick,red!65!black] (8,.95)--(8,3.6);
+            \node[right,font=\footnotesize\ttfamily] at (8,1.2) {SYN-RECEIVED};
+            \node[right,font=\footnotesize] at (8,3.25) {Still pending};
+        \end{tikzpicture}
+    \caption{Incomplete handshake on a server that retains request state. The reply goes to the address in the incoming packet, which may be forged~\cite{rfc4987}.}
+    \label{fig:syn_pending}
+\end{figure}
+
+\begin{enumerate}
+\item \textbf{The server records a request.} A SYN arrives at a listening
+port. The server stores enough information to recognize a subsequent ACK
+and replies with a SYN-ACK.
+\item \textbf{The request remains pending.} Without a valid final ACK,
+the handshake cannot complete. The server allows time for packet loss
+and may retransmit its reply before the request expires.
+\item \textbf{Pending requests accumulate.} If new incomplete requests
+arrive faster than the server removes them, they occupy a big part of the available space.
+\item \textbf{Legitimate requests compete for space.} Once the queue fills,
+the server may drop new SYNs. A legitimate client then has to retry and
+may eventually time out. A server using SYN cookies can respond without
+keeping a separate pending record for each new request~\cite{rfc4987}.
+\end{enumerate}
+
+\subsection{Types of SYN Flood Attacks}
+
+There are two types of SYN flood attacks. The first is whether the source
+address is genuine. In a direct attack replies return to the sender.
+With IP spoofing, the server replies to a forged address. If that address
+belongs to a reachable host, the host may respond with a TCP reset, causing
+the server to discard the pending request. The second property is the
+number of participating hosts. A distributed flood originates from multiple
+hosts, which may also use spoofed addresses~\cite{rfc4987}. Consequently,
+counting distinct source addresses cannot establish how many machines
+participated.
+
+A sudden increase in SYN traffic can also occur when a popular website
+attracts many legitimate visitors. In a bidirectional capture taken at the
+server, an analyst can match each initial SYN to its SYN-ACK and look for
+a returning ACK that acknowledges the server's sequence number~\cite{rfc9293}. For this comparison, retransmissions of the same SYN should count as one
+attempt. Requests near the end of the capture need enough follow-up time
+to determine their outcome. Otherwise, a handshake that finishes just
+after recording stops will appear incomplete.
+
+The decline in handshake completion, more pending requests and longer connection times for a legitimate client means backlog pressure. Packet loss or an incomplete capture can also explain missing ACKs. Comparing the trace with server-side observations and a normal traffic baseline helps distinguish these cases.
+

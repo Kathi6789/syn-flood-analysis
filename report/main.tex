@@ -1,0 +1,61 @@
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{tikz}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+
+% Page layout
+\geometry{margin=2.5cm}
+
+% Figures directory
+\graphicspath{{figures/}}
+
+% Bibliography
+\usepackage[backend=biber,style=ieee]{biblatex}
+\addbibresource{references.bib}
+
+% Title
+\title{SYN Flood Attack Analysis}
+\author{Elena-Ecaterina Pîrjolea \and Andrei-Ioan Timofte}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+\newpage
+
+\tableofcontents
+\newpage
+
+\input{sections/introduction}
+
+\input{sections/related_work}
+
+\input{sections/attack_description}
+
+\input{sections/effects_and_mitigation}
+
+\input{sections/proof_of_concept}
+
+\input{sections/results}
+
+\input{sections/conclusion}
+
+\printbibliography[heading=bibintoc]
+
+\end{document}
