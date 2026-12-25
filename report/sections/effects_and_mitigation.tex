@@ -1,1 +1,81 @@
 \section{Effects and Attack Mitigation}
+\label{sec:mitigation}
+
+\subsection{Impact on Service Availability}
+
+During a SYN flood, two people trying to access the same website may
+have different experiences. Someone who already has an open TCP connection
+may still be able to browse the website. Meanwhile, someone opening it
+for the first time may have to wait or may get a timeout. This can happen
+because, once the SYN backlog fills up, the server may drop new connection
+requests while still handling existing connections~\cite{rfc4987}. This also explains why we might see fewer requests in the web server's
+access log even though more packets are arriving at the server. If the
+TCP handshake fails, the browser never gets to send its HTTP request.
+
+To see how much the attack affects a legitimate client, we can measure
+how long it takes to connect and how many attempts succeed before a
+fixed timeout. Looking only at the median connection time can be
+misleading. If the slowest attempts time out, we leave them out of the
+median for successful connections. The median can then go down even
+though fewer clients manage to connect.
+
+\subsection{Detecting Service Degradation}
+
+A sudden increase in SYN packets could be a sign of an attack, but we
+might see a similar increase when many users visit a website at once.
+To choose an alert threshold, we first need to know how much traffic the
+server normally receives during busy periods.
+
+In Snort 3, we can use \texttt{detection\_filter} with
+\texttt{track by\_dst} in a rule that matches initial SYN packets.
+Snort then counts how many packets match the rule for each destination
+IP address within a given time interval~\cite{synSnortFilter}. If Snort raises an alert, we can check how many handshakes are pending
+on the server and whether our test client can still open new connections.
+This helps us see whether the increase in traffic is affecting users.
+
+\subsection{SYN Cookies}
+
+Usually the server stores information about each connection request
+while it waits for the final ACK. With SYN cookies, the server encodes
+information about the request in the initial sequence number it sends
+in the SYN-ACK. When the client replies, the server checks the ACK and
+uses it to reconstruct the connection state. If the client never replies,
+the request takes up no space in the SYN backlog~\cite{rfc4987}.
+
+This requires a Linux kernel built with \texttt{CONFIG\_SYN\_COOKIES}.
+
+Setting \texttt{net.ipv4.tcp\_syncookies = 1} tells it to use them when the SYN
+backlog overflows~\cite{synLinuxIP}. This matters for our comparison
+because we could run a test with SYN cookies enabled and still never
+fill the backlog enough for the server to use them.
+
+\subsection{Firewall Rate Limiting}
+
+Another option is to limit how many initial SYN packets the firewall
+allows through in a given time interval. In \texttt{nftables}, the
+\texttt{limit} statement uses a token bucket. The bucket fills up at a
+fixed rate and holds a limited number of tokens. Each packet within
+the limit uses one token. This allows short bursts of traffic, and we
+can configure the firewall to drop packets once the bucket is
+empty~\cite{synNftLimit}.
+
+The difficulty is choosing a limit that still allows legitimate users
+to connect. With a single limit for the whole service, a burst of traffic
+can use up all the tokens. Setting a separate limit for each source IP
+address has its own drawback. For example, several students on the same
+campus network may share a public IP address through network address
+translation (NAT). The firewall would count their requests together.
+
+\subsection{Choosing a Mitigation}
+
+The choice depends on where the problem occurs. SYN cookies help when
+the server runs out of space for pending connections. The server still
+has to receive each SYN and send a reply. If the incoming traffic already
+uses all the available bandwidth, a firewall on the server cannot free
+up that bandwidth. In this case, traffic needs to be filtered before it
+reaches the congested link~\cite{rfc4987}.
+
+To compare the two approaches fairly, we can use the same timeout and
+have our test client open new connections at the same intervals in each
+test. A firewall that drops every incoming SYN would keep the backlog
+empty, but it would also block every new user. 
