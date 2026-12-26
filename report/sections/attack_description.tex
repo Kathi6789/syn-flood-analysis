@@ -83,9 +83,7 @@ A sudden increase in SYN traffic can also occur when a popular website
 attracts many legitimate visitors. In a bidirectional capture taken at the
 server, an analyst can match each initial SYN to its SYN-ACK and look for
 a returning ACK that acknowledges the server's sequence number~\cite{rfc9293}. For this comparison, retransmissions of the same SYN should count as one
-attempt. Requests near the end of the capture need enough follow-up time
-to determine their outcome. Otherwise, a handshake that finishes just
-after recording stops will appear incomplete.
+attempt. 
 
 The decline in handshake completion, more pending requests and longer connection times for a legitimate client means backlog pressure. Packet loss or an incomplete capture can also explain missing ACKs. Comparing the trace with server-side observations and a normal traffic baseline helps distinguish these cases.
 
