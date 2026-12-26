@@ -1,1 +1,30 @@
 \section{Introduction}
+\label{sec:introduction}
+
+A student trying to submit an assignment shortly before the deadline
+may see a connection timeout even when the university platform is
+running. If the browser cannot establish a connection, the upload
+request never reaches the application. A SYN flood is one possible
+cause of this problem. Many applications, including web browsers and email clients, use the
+Transmission Control Protocol (TCP) to exchange data over the Internet.
+TCP delivers data to the receiving application in the correct order and
+retransmits missing data when necessary~\cite{rfc9293}. For a file upload,
+this means that the application can read the contents of the file in order
+even if some packets arrive late or have to be sent again.
+
+Before transferring the file over a new TCP connection, the client and
+the server normally complete a three-way handshake. During this exchange,
+the server usually keeps a record of the connection request while it waits
+for the client's final acknowledgment. A SYN flood exploits this waiting
+period. If too many requests remain incomplete at the same time, the
+server may run out of space to keep track of new ones~\cite{rfc4987}.
+This makes a SYN flood a denial-of-service (DoS) attack. In the example
+above, students can miss the submission deadline even if the course
+platform itself is still running.
+
+In this project, we aim to reproduce a SYN flood in an isolated lab and
+observe how it affects a legitimate client's ability to connect to the
+server. We plan to use a normal TCP handshake as a reference to identify incomplete
+connection attempts in the captured traffic. We also discuss how SYN
+cookies and firewall rate limiting can help protect the server and what
+limitations each approach has.

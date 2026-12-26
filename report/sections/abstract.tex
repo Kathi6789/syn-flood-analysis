@@ -1,3 +1,13 @@
 \begin{abstract}
-
+A SYN flood is a denial-of-service attack that exploits the way the
+Transmission Control Protocol (TCP) establishes connections. During
+the three-way handshake, the server usually keeps a record of each
+request while it waits for the client's final acknowledgment. If too
+many handshakes remain incomplete, the server will start to drop new
+requests even while existing connections continue to work. In this
+project, we examine how a SYN flood affects a legitimate client's
+ability to connect to a server. We plan to reproduce the attack in an
+isolated network and compare packet captures from normal traffic and
+the attack to identify which handshakes remain incomplete. We also discuss how SYN cookies and firewall rate limiting can reduce
+the impact of a SYN flood and explain the limitations of each approach.
 \end{abstract}

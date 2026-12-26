@@ -1,1 +1,43 @@
 \section{Related Work}
+\label{sec:related_work}
+
+One of the earliest examples of a SYN flood was in September 1996 on Panix,
+an Internet service provider in New York. Patrikakis
+et al.~\cite{patrikakis2004distributed} describe how the attack affected
+several of the provider's services, including email. The servers had so
+many incomplete connections that they could no longer respond to
+legitimate requests. One of the changes Panix made was to reduce the
+amount of information stored for each half-open connection. This allowed
+the servers to keep track of more requests while waiting for the final ACK.
+
+Lemon~\cite{lemon2002cache} studied a similar approach in FreeBSD.
+A SYN cache stores a small record for each pending connection. One
+problem with this approach is that the cache can still fill up. The server could then use a SYN
+cookie for a new request instead of removing an older entry. In his
+experiments, enabling SYN cookies gave slightly better performance than
+using the SYN cache alone.
+
+Wang et al.~\cite{wang2002detecting} compared the number of SYN packets
+with the number of FIN and RST packets over time. During a flood, many
+connection attempts never lead to a session that a client later closes.
+The authors used changes in this pattern to detect attacks and evaluated
+their approach through simulations based on recorded traffic.
+
+More recent studies have looked at what happens when network devices
+handle part of the defense before the traffic reaches the server.
+Scholz et al.~\cite{scholz2020syn} tested several implementations while
+legitimate clients sent HTTP requests. They measured how often clients
+could connect and how long they had to wait. Under heavy load, some
+clients experienced delays of around a second with the CPU-based
+implementations. In the same tests, delays on the network processor
+stayed between 1 and 4 milliseconds.
+
+Two other studies explored how programmable switches could help protect
+a server. In 2023, \c{S}ahin and Demirci~\cite{sahin2023conpool} proposed
+ConPoolUBF, which combines a pool of TCP connections with a Bloom filter which is
+a compact way of checking whether an item belongs to a set.
+A year later, Yoo et al.~\cite{yoo2024smartcookie} presented SmartCookie.
+Their design splits the work between a programmable switch and the
+server. The switch checks SYN cookies before forwarding traffic to the
+server.
+
